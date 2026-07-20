@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMART ATTENDANCE - 학생 출석체크 SYSTEM</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    
+    /* Liquid Glass Shadow Style */
+    .glass-card {
+      background: rgba(18, 18, 20, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .liquid-btn {
+      position: relative;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .liquid-btn:hover {
+      transform: scale(1.03);
+    }
+    .liquid-btn-bg {
+      box-shadow: 
+        0 0 8px rgba(0,0,0,0.03),
+        0 2px 6px rgba(0,0,0,0.08),
+        inset 3px 3px 0.5px -3.5px rgba(255,255,255,0.2),
+        inset -3px -3px 0.5px -3.5px rgba(255,255,255,0.85),
+        inset 1px 1px 1px -0.5px rgba(255,255,255,0.6),
+        inset -1px -1px 1px -0.5px rgba(255,255,255,0.6),
+        inset 0 0 6px 6px rgba(255,255,255,0.12),
+        inset 0 0 2px 2px rgba(255,255,255,0.06),
+        0 0 12px rgba(0,0,0,0.15);
+    }
+  </style>
+</head>
+<body class="bg-black text-white min-h-screen overflow-x-hidden selection:bg-green-500 selection:text-black">
+
+  <canvas id="webgl-canvas" class="fixed top-0 left-0 w-full h-full -z-10 block pointer-events-none"></canvas>
+
+  <svg class="hidden">
+    <defs>
+      <filter id="container-glass" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.05 0.05" numOctaves="1" seed="1" result="turbulence" />
+        <feGaussianBlur in="turbulence" stdDeviation="2" result="blurredNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="blurredNoise" scale="70" xChannelSelector="R" yChannelSelector="B" result="displaced" />
+        <feGaussianBlur in="displaced" stdDeviation="4" result="finalBlur" />
+        <feComposite in="finalBlur" in2="finalBlur" operator="over" />
+      </filter>
+    </defs>
+  </svg>
+
+  <div class="relative z-10 max-w-6xl mx-auto px-4 py-8 md:py-12">
+    
+    <header class="flex flex-col md:flex-row items-center justify-between gap-4 mb-8 glass-card p-6 rounded-2xl">
+      <div class="flex items-center gap-3">
+        <div class="p-2.5 bg-white/5 border border-white/10 rounded-xl">
+          <i data-lucide="user-check" class="w-6 h-6 text-green-400"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-white">DESIGN LAB ATTENDANCE</h1>
+          <p class="text-xs text-zinc-400">웹 디렉팅 & UX 디자인 3기 출석 관리 시스템</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 bg-zinc-900/80 px-4 py-2 rounded-full border border-zinc-800">
+        <span class="relative flex h-3 w-3 items-center justify-center">
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-500 opacity-75"></span>
+          <span class="relative inline-flex h-2 w-2 rounded-full bg-green-500"></span>
+        </span>
+        <span class="text-xs font-medium text-green-400" id="current-time">출석 진행 중 (1교시)</span>
+      </div>
+    </header>
+
+    <section class="glass-card p-8 rounded-3xl mb-8 text-center relative overflow-hidden border border-zinc-800">
+      <h2 class="mb-3 text-white text-4xl md:text-6xl font-black tracking-tighter">
+        DESIGN IS EVERYTHING
+      </h2>
+      <p class="text-zinc-400 max-w-xl mx-auto text-xs md:text-sm mb-8">
+        실시간 출석 관리 시스템입니다. 학번 입력 또는 하단 리스트에서 상태를 변경하여 출석을 완료하세요.
+      </p>
+
+      <div class="max-w-md mx-auto flex gap-2">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500"></i>
+          <input 
+            type="text" 
+            id="student-search-input"
+            placeholder="학생 이름 또는 학번 입력..." 
+            class="w-full bg-black/50 border border-zinc-700/80 rounded-full py-3 pl-10 pr-4 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-green-500/80 transition-colors"
+          />
+        </div>
+        
+        <button id="btn-quick-check" class="liquid-btn relative inline-flex items-center justify-center px-6 py-3 text-sm font-semibold text-white rounded-full overflow-hidden border border-white/20">
+          <div class="liquid-btn-bg absolute inset-0 z-0 rounded-full"></div>
+          <span class="relative z-10 flex items-center gap-1.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-green-400"></i>
+            빠른 출석
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+      <div class="glass-card p-5 rounded-2xl flex items-center justify-between">
+        <div>
+          <p class="text-xs text-zinc-400 mb-1">총원</p>
+          <p class="text-2xl font-bold text-white" id="stat-total">6명</p>
+        </div>
+        <div class="p-3 bg-blue-500/10 text-blue-400 rounded-xl border border-blue-500/20">
+          <i data-lucide="users" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="glass-card p-5 rounded-2xl flex items-center justify-between">
+        <div>
+          <p class="text-xs text-zinc-400 mb-1">출석</p>
+          <p class="text-2xl font-bold text-green-400" id="stat-present">0명</p>
+        </div>
+        <div class="p-3 bg-green-500/10 text-green-400 rounded-xl border border-green-500/20">
+          <i data-lucide="user-check" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="glass-card p-5 rounded-2xl flex items-center justify-between">
+        <div>
+          <p class="text-xs text-zinc-400 mb-1">지각</p>
+          <p class="text-2xl font-bold text-yellow-400" id="stat-late">0명</p>
+        </div>
+        <div class="p-3 bg-yellow-500/10 text-yellow-400 rounded-xl border border-yellow-500/20">
+          <i data-lucide="clock" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="glass-card p-5 rounded-2xl flex items-center justify-between">
+        <div>
+          <p class="text-xs text-zinc-400 mb-1">결석</p>
+          <p class="text-2xl font-bold text-red-400" id="stat-absent">0명</p>
+        </div>
+        <div class="p-3 bg-red-500/10 text-red-400 rounded-xl border border-red-500/20">
+          <i data-lucide="user-x" class="w-5 h-5"></i>
+        </div>
+      </div>
+    </div>
+
+    <main class="glass-card rounded-2xl overflow-hidden border border-zinc-800">
+      <div class="p-5 border-b border-zinc-800 flex items-center justify-between">
+        <h3 class="font-bold text-base text-white flex items-center gap-2">
+          <i data-lucide="list-checks" class="w-4 h-4 text-green-400"></i>
+          수강생 출석 현황
+        </h3>
+        <button id="btn-save" class="liquid-btn text-xs font-semibold px-4 py-2 rounded-full border border-white/20 text-white bg-white/5 hover:bg-white/10 flex items-center gap-1.5">
+          <i data-lucide="save" class="w-3.5 h-3.5"></i>
+          출석 저장
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-zinc-900/50 text-zinc-400 text-xs uppercase border-b border-zinc-800">
+            <tr>
+              <th class="py-3.5 px-6">학생 정보</th>
+              <th class="py-3.5 px-6">학번</th>
+              <th class="py-3.5 px-6">현재 상태</th>
+              <th class="py-3.5 px-6 text-center">출석 체크</th>
+            </tr>
+          </thead>
+          <tbody id="student-list" class="divide-y divide-zinc-800/60">
+            </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // --- Sample Student Data ---
+    const students = [
+      { id: "20260101", name: "김민준", avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80", status: "uncheck" },
+      { id: "20260102", name: "이서연", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80", status: "uncheck" },
+      { id: "20260103", name: "박지후", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80", status: "uncheck" },
+      { id: "20260104", name: "최아윤", avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&auto=format&fit=crop&q=80", status: "uncheck" },
+      { id: "20260105", name: "정현우", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80", status: "uncheck" },
+      { id: "20260106", name: "강지유", avatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&auto=format&fit=crop&q=80", status: "uncheck" }
+    ];
+
+    // --- Render Functions ---
+    function renderStudents() {
+      const tbody = document.getElementById("student-list");
+      tbody.innerHTML = "";
+
+      students.forEach((student, index) => {
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-white/[0.02] transition-colors";
+
+        let statusBadge = `<span class="px-2.5 py-1 text-xs rounded-full bg-zinc-800 text-zinc-400 border border-zinc-700">미확인</span>`;
+        if (student.status === "present") {
+          statusBadge = `<span class="px-2.5 py-1 text-xs rounded-full bg-green-500/10 text-green-400 border border-green-500/30">출석 완료</span>`;
+        } else if (student.status === "late") {
+          statusBadge = `<span class="px-2.5 py-1 text-xs rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/30">지각</span>`;
+        } else if (student.status === "absent") {
+          statusBadge = `<span class="px-2.5 py-1 text-xs rounded-full bg-red-500/10 text-red-400 border border-red-500/30">결석</span>`;
+        }
+
+        tr.innerHTML = `
+          <td class="py-4 px-6 flex items-center gap-3">
+            <img src="${student.avatar}" alt="${student.name}" class="w-9 h-9 rounded-full object-cover border border-zinc-700" />
+            <span class="font-medium text-white">${student.name}</span>
+          </td>
+          <td class="py-4 px-6 text-zinc-400 font-mono text-xs">${student.id}</td>
+          <td class="py-4 px-6">${statusBadge}</td>
+          <td class="py-4 px-6">
+            <div class="flex items-center justify-center gap-1.5">
+              <button onclick="setStatus(${index}, 'present')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border transition ${student.status === 'present' ? 'bg-green-500 text-black border-green-400' : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-green-500'}">출석</button>
+              <button onclick="setStatus(${index}, 'late')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border transition ${student.status === 'late' ? 'bg-yellow-500 text-black border-yellow-400' : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-yellow-500'}">지각</button>
+              <button onclick="setStatus(${index}, 'absent')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border transition ${student.status === 'absent' ? 'bg-red-500 text-black border-red-400' : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-red-500'}">결석</button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      updateStats();
+    }
+
+    function setStatus(index, status) {
+      students[index].status = status;
+      renderStudents();
+    }
+
+    function updateStats() {
+      document.getElementById("stat-total").innerText = students.length + "명";
+      document.getElementById("stat-present").innerText = students.filter(s => s.status === "present").length + "명";
+      document.getElementById("stat-late").innerText = students.filter(s => s.status === "late").length + "명";
+      document.getElementById("stat-absent").innerText = students.filter(s => s.status === "absent").length + "명";
+    }
+
+    // Quick check event
+    document.getElementById("btn-quick-check").addEventListener("click", () => {
+      const input = document.getElementById("student-search-input").value.trim();
+      if (!input) return alert("학생 이름 또는 학번을 입력하세요.");
+
+      const student = students.find(s => s.name.includes(input) || s.id.includes(input));
+      if (student) {
+        student.status = "present";
+        document.getElementById("student-search-input").value = "";
+        renderStudents();
+        alert(`${student.name} 학생의 출석이 완료되었습니다.`);
+      } else {
+        alert("일치하는 학생을 찾을 수 없습니다.");
+      }
+    });
+
+    document.getElementById("btn-save").addEventListener("click", () => {
+      alert("출석 정보가 성공적으로 저장되었습니다!");
+    });
+
+    // Initialize UI
+    window.addEventListener("DOMContentLoaded", () => {
+      renderStudents();
+      lucide.createIcons();
+    });
+
+    // --- WebGL Shader Animation Background (Three.js) ---
+    function initWebGLShader() {
+      const canvas = document.getElementById("webgl-canvas");
+      const scene = new THREE.Scene();
+      const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, -1);
+      const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true });
+
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const vertexShader = `
+        attribute vec3 position;
+        void main() {
+          gl_Position = vec4(position, 1.0);
+        }
+      `;
+
+      const fragmentShader = `
+        precision highp float;
+        uniform vec2 resolution;
+        uniform float time;
+        uniform float xScale;
+        uniform float yScale;
+        uniform float distortion;
+
+        void main() {
+          vec2 p = (gl_FragCoord.xy * 2.0 - resolution) / min(resolution.x, resolution.y);
+          
+          float d = length(p) * distortion;
+          
+          float rx = p.x * (1.0 + d);
+          float gx = p.x;
+          float bx = p.x * (1.0 - d);
+
+          float r = 0.05 / abs(p.y + sin((rx + time) * xScale) * yScale);
+          float g = 0.05 / abs(p.y + sin((gx + time) * xScale) * yScale);
+          float b = 0.05 / abs(p.y + sin((bx + time) * xScale) * yScale);
+          
+          gl_FragColor = vec4(r, g, b, 1.0);
+        }
+      `;
+
+      const uniforms = {
+        resolution: { value: [window.innerWidth, window.innerHeight] },
+        time: { value: 0.0 },
+        xScale: { value: 1.0 },
+        yScale: { value: 0.5 },
+        distortion: { value: 0.05 }
+      };
+
+      const position = [
+        -1.0, -1.0, 0.0,
+         1.0, -1.0, 0.0,
+        -1.0,  1.0, 0.0,
+         1.0, -1.0, 0.0,
+        -1.0,  1.0, 0.0,
+         1.0,  1.0, 0.0,
+      ];
+
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(position), 3));
+
+      const material = new THREE.RawShaderMaterial({
+        vertexShader,
+        fragmentShader,
+        uniforms,
+        side: THREE.DoubleSide
+      });
+
+      const mesh = new THREE.Mesh(geometry, material);
+      scene.add(mesh);
+
+      function animate() {
+        uniforms.time.value += 0.01;
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+      }
+
+      function handleResize() {
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        renderer.setSize(width, height);
+        uniforms.resolution.value = [width, height];
+      }
+
+      window.addEventListener("resize", handleResize);
+      animate();
+    }
+
+    initWebGLShader();
+  </script>
+</body>
+</html>
